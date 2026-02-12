@@ -2,26 +2,36 @@
 
 namespace App;
 
-use App\Repositories\SheetsRepository;
 use Monolog\Logger;
 use Monolog\Handler\StreamHandler;
 
 class SimpleBot
 {
+    private string $deptKey;
     private string $token;
     private string $apiUrl;
+    private string $miniAppUrl;
     private Logger $logger;
     private Config $config;
 
-    public function __construct()
+    public function __construct(string $deptKey = 'dept1')
     {
+        $this->deptKey = $deptKey;
         $this->config = Config::getInstance();
-        $this->token = $this->config->getTelegramToken();
-        $this->apiUrl = "https://api.telegram.org/bot{$this->token}";
 
-        $this->logger = new Logger('telegram-bot');
+        // Токен: спочатку з departments, fallback на загальний
+        $this->token = $this->config->getDeptBotToken($deptKey);
+        if (empty($this->token) && $deptKey === 'dept1') {
+            $this->token = $this->config->getTelegramToken();
+        }
+
+        $this->apiUrl = "https://api.telegram.org/bot{$this->token}";
+        $this->miniAppUrl = $this->config->getMiniAppUrl($deptKey);
+
+        $logFile = $deptKey === 'dept1' ? 'bot.log' : "bot-{$deptKey}.log";
+        $this->logger = new Logger("telegram-bot-{$deptKey}");
         $this->logger->pushHandler(
-            new StreamHandler(__DIR__ . '/../storage/logs/bot.log', Logger::DEBUG)
+            new StreamHandler(__DIR__ . "/../storage/logs/{$logFile}", Logger::DEBUG)
         );
     }
 
@@ -29,6 +39,7 @@ class SimpleBot
     {
         try {
             $this->logger->info('Incoming update', [
+                'department' => $this->deptKey,
                 'update_id' => $update['update_id'] ?? null,
                 'chat_type' => $update['message']['chat']['type'] ?? 'unknown',
                 'chat_id' => $update['message']['chat']['id'] ?? null,
@@ -46,10 +57,7 @@ class SimpleBot
     private function handleMessage(array $message): void
     {
         $chatId = $message['chat']['id'];
-        $userId = $message['from']['id'] ?? null;
         $text = $message['text'] ?? '';
-        $chatType = $message['chat']['type'] ?? 'private';
-        $isGroup = in_array($chatType, ['group', 'supergroup']);
 
         // Нормалізуємо команду — прибираємо @bot_username
         $command = strtolower(explode('@', $text)[0]);
@@ -58,77 +66,30 @@ class SimpleBot
             return;
         }
 
-        if ($isGroup) {
-            $this->handleGroupCommand($chatId);
-        } else {
-            $this->handlePrivateCommand($chatId, $userId);
-        }
+        $this->openMiniApp($chatId);
     }
 
     /**
-     * Група → визначаємо відділ за chat ID групи
+     * Відкриваємо Mini App для свого відділу
      */
-    private function handleGroupCommand(int $chatId): void
+    private function openMiniApp(int $chatId): void
     {
-        $deptKey = $this->config->getDepartmentByGroupId((string)$chatId);
-
-        if (!$deptKey) {
-            $this->logger->warning("Unknown group", ['chat_id' => $chatId]);
+        if (empty($this->miniAppUrl)) {
+            $this->logger->error("Mini App URL not configured", [
+                'department' => $this->deptKey,
+            ]);
             $this->sendMessage(
                 $chatId,
-                "⚠️ Цю групу не прив'язано до жодного відділу.\nGroup ID: `{$chatId}`",
-                null,
-                'Markdown'
+                "⚠️ Mini App URL не налаштовано для цього бота.\nЗверніться до адміністратора."
             );
             return;
         }
-
-        $miniAppUrl = $this->config->getMiniAppUrl($deptKey);
 
         $keyboard = [
             'inline_keyboard' => [
                 [[
                     'text' => '📱 Подати звіт',
-                    'web_app' => ['url' => $miniAppUrl]
-                ]]
-            ]
-        ];
-
-        $this->sendMessage(
-            $chatId,
-            "📊 Натисніть кнопку щоб відкрити форму звіту:",
-            $keyboard
-        );
-    }
-
-    /**
-     * Особистий чат → шукаємо менеджера за Telegram ID в таблицях MANAGERS
-     */
-    private function handlePrivateCommand(int $chatId, ?int $userId): void
-    {
-        if (!$userId) {
-            $this->sendMessage($chatId, "❌ Не вдалося визначити користувача.");
-            return;
-        }
-
-        $deptKey = $this->findDepartmentByUserId($userId);
-
-        if (!$deptKey) {
-            $this->logger->warning("User not found in MANAGERS", ['user_id' => $userId]);
-            $this->sendMessage(
-                $chatId,
-                "⚠️ Вас не знайдено в жодній таблиці менеджерів.\nЗверніться до адміністратора."
-            );
-            return;
-        }
-
-        $miniAppUrl = $this->config->getMiniAppUrl($deptKey);
-
-        $keyboard = [
-            'inline_keyboard' => [
-                [[
-                    'text' => '📱 Подати звіт',
-                    'web_app' => ['url' => $miniAppUrl]
+                    'web_app' => ['url' => $this->miniAppUrl]
                 ]]
             ]
         ];
@@ -136,44 +97,8 @@ class SimpleBot
         $this->sendMessage(
             $chatId,
             "👋 Вітаю!\n\n📱 Натисніть кнопку нижче щоб подати звіт:",
-            $keyboard,
-            'Markdown'
+            $keyboard
         );
-    }
-
-    /**
-     * Пошук відділу за Telegram ID менеджера в таблицях MANAGERS обох відділів
-     */
-    private function findDepartmentByUserId(int $userId): ?string
-    {
-        $userIdStr = (string)$userId;
-
-        foreach ($this->config->getDepartments() as $deptKey => $dept) {
-            $spreadsheetId = $dept['spreadsheet_id'] ?? '';
-            if (empty($spreadsheetId)) {
-                continue;
-            }
-
-            try {
-                $repo = new SheetsRepository($spreadsheetId);
-                $managers = $repo->getManagers();
-
-                foreach ($managers as $manager) {
-                    if ((string)($manager['telegram_id'] ?? '') === $userIdStr) {
-                        $this->logger->info("User found", [
-                            'user_id' => $userId,
-                            'department' => $deptKey,
-                            'name' => $manager['name'] ?? '',
-                        ]);
-                        return $deptKey;
-                    }
-                }
-            } catch (\Exception $e) {
-                $this->logger->error("Error checking managers for $deptKey: " . $e->getMessage());
-            }
-        }
-
-        return null;
     }
 
     public function sendMessage(int $chatId, string $text, $keyboard = null, string $parseMode = null): array

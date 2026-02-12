@@ -70,6 +70,11 @@ try {
         }
     }
 
+    $logger->info('Mini App Dept2: Saving to spreadsheet', [
+        'spreadsheet_id' => $_ENV['GOOGLE_SPREADSHEET_ID_DEPT2'] ?? 'NOT SET',
+        'row_count' => count($row),
+    ]);
+
     $result = $sheetsRepo->saveRawRow($row);
 
     if ($result) {
@@ -83,7 +88,10 @@ try {
             'message' => 'Звіт успішно збережено!'
         ]);
     } else {
-        $logger->error('Mini App Dept2: Failed to save report', $data);
+        $logger->error('Mini App Dept2: Failed to save report (saveRawRow returned false)', [
+            'spreadsheet_id' => $_ENV['GOOGLE_SPREADSHEET_ID_DEPT2'] ?? 'NOT SET',
+            'data' => $data,
+        ]);
 
         http_response_code(500);
         echo json_encode([

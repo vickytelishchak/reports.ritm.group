@@ -17,13 +17,13 @@ class Config
 
         $this->config = [
             'telegram' => [
-                'token' => $_ENV['TELEGRAM_BOT_TOKEN'],
-                'username' => $_ENV['TELEGRAM_BOT_USERNAME'],
+                'token' => $_ENV['TELEGRAM_BOT_TOKEN'] ?? '',
+                'username' => $_ENV['TELEGRAM_BOT_USERNAME'] ?? '',
                 'webhook_url' => $_ENV['WEBHOOK_URL'] ?? null,
             ],
             'google' => [
-                'credentials_path' => $_ENV['GOOGLE_APPLICATION_CREDENTIALS'],
-                'spreadsheet_id' => $_ENV['GOOGLE_SPREADSHEET_ID'],
+                'credentials_path' => $_ENV['GOOGLE_APPLICATION_CREDENTIALS'] ?? '',
+                'spreadsheet_id' => $_ENV['GOOGLE_SPREADSHEET_ID'] ?? '',
                 'spreadsheet_id_dept2' => $_ENV['GOOGLE_SPREADSHEET_ID_DEPT2'] ?? '',
             ],
             'app' => [
@@ -35,11 +35,15 @@ class Config
             'admin_ids' => array_map('intval', explode(',', $_ENV['ADMIN_IDS'] ?? '')),
             'departments' => [
                 'dept1' => [
+                    'bot_token' => $_ENV['TELEGRAM_BOT_TOKEN'] ?? '',
+                    'bot_username' => $_ENV['TELEGRAM_BOT_USERNAME'] ?? '',
                     'mini_app_url' => $_ENV['MINI_APP_URL'] ?? '',
                     'spreadsheet_id' => $_ENV['GOOGLE_SPREADSHEET_ID'] ?? '',
                     'group_id' => $_ENV['TELEGRAM_GROUP_ID_DEPT1'] ?? '',
                 ],
                 'dept2' => [
+                    'bot_token' => $_ENV['TELEGRAM_BOT_TOKEN_DEPT2'] ?? '',
+                    'bot_username' => $_ENV['TELEGRAM_BOT_USERNAME_DEPT2'] ?? '',
                     'mini_app_url' => $_ENV['MINI_APP_URL_DEPT2'] ?? '',
                     'spreadsheet_id' => $_ENV['GOOGLE_SPREADSHEET_ID_DEPT2'] ?? '',
                     'group_id' => $_ENV['TELEGRAM_GROUP_ID_DEPT2'] ?? '',
@@ -146,5 +150,21 @@ class Config
     public function getDeptSpreadsheetId(string $deptKey): string
     {
         return $this->get("departments.{$deptKey}.spreadsheet_id", '');
+    }
+
+    /**
+     * Get bot token for a department
+     */
+    public function getDeptBotToken(string $deptKey): string
+    {
+        return $this->get("departments.{$deptKey}.bot_token", '');
+    }
+
+    /**
+     * Get bot username for a department
+     */
+    public function getDeptBotUsername(string $deptKey): string
+    {
+        return $this->get("departments.{$deptKey}.bot_username", '');
     }
 }

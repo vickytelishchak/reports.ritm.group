@@ -298,6 +298,8 @@ class SheetsRepository
         $body = new ValueRange(['values' => [$row]]);
         $params = ['valueInputOption' => 'RAW'];
 
+        error_log("saveRawRow: spreadsheet_id={$this->spreadsheetId}, columns=" . count($row));
+
         try {
             $this->sheetsService->spreadsheets_values->append(
                 $this->spreadsheetId,
@@ -305,9 +307,11 @@ class SheetsRepository
                 $body,
                 $params
             );
+            error_log("saveRawRow: success");
             return true;
         } catch (\Exception $e) {
-            error_log("Failed to save raw row: " . $e->getMessage());
+            error_log("saveRawRow FAILED: " . $e->getMessage());
+            error_log("saveRawRow spreadsheet_id: " . $this->spreadsheetId);
             return false;
         }
     }

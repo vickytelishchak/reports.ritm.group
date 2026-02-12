@@ -25,7 +25,7 @@ try {
         exit;
     }
 
-    $bot = new SimpleBot();
+    $bot = new SimpleBot('dept1');
     $bot->processUpdate($update);
 
     http_response_code(200);
