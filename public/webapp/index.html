@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Звіт менеджера</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Звіт менеджера</h1>
+        <p class="subtitle">Заповніть форму звіту за день</p>
+
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>Завантаження даних...</p>
+        </div>
+
+        <div id="error" class="error hidden"></div>
+        <div id="success" class="success hidden"></div>
+
+        <form id="reportForm" class="hidden">
+            <!-- Manager -->
+            <div class="form-group">
+                <label for="manager">
+                    👤 Менеджер <span class="required">*</span>
+                </label>
+                <select id="manager" required>
+                    <option value="">Виберіть менеджера</option>
+                </select>
+            </div>
+
+            <!-- Date -->
+            <div class="form-group">
+                <label for="date">
+                    📅 Дата <span class="required">*</span>
+                </label>
+                <input type="date" id="date" required>
+            </div>
+
+            <!-- City -->
+            <div class="form-group">
+                <label for="city">
+                    🏙 Місто <span class="required">*</span>
+                </label>
+                <select id="city" required>
+                    <option value="">Виберіть місто</option>
+                </select>
+            </div>
+
+            <!-- Category -->
+            <div class="form-group" id="categoryGroup" class="hidden">
+                <label for="category">
+                    🏢 Категорія
+                </label>
+                <select id="category">
+                    <option value="">Виберіть категорію</option>
+                </select>
+            </div>
+
+            <!-- Project -->
+            <div class="form-group" id="projectGroup" class="hidden">
+                <label for="project">
+                    🏗 Проєкт
+                </label>
+                <select id="project">
+                    <option value="">Виберіть проєкт</option>
+                </select>
+            </div>
+
+            <!-- Metrics Section -->
+            <div class="section-title">📈 Показники діяльності</div>
+            
+            <div class="metrics-grid">
+
+                <div class="metric-card">
+                    <label for="leads_transferred">👤 Передано лідів</label>
+                    <input type="number" id="leads_transferred" min="0" value="0">
+                </div>
+
+                <div class="metric-card">
+                    <label for="shows_organized">🏠 Організовано показів</label>
+                    <input type="number" id="shows_organized" min="0" value="0">
+                </div>
+
+                <div class="metric-card">
+                    <label for="owner_meetings">🤝 Зустрічей з власником</label>
+                    <input type="number" id="owner_meetings" min="0" value="0">
+                </div>
+
+                <div class="metric-card">
+                    <label for="crm_added">📋 Додано в CRM</label>
+                    <input type="number" id="crm_added" min="0" value="0">
+                </div>
+
+                <div class="metric-card">
+                    <label for="site_added">🌐 Додано на сайт</label>
+                    <input type="number" id="site_added" min="0" value="0">
+                </div>
+
+                <div class="metric-card">
+                    <label for="edits">✏️ Правки</label>
+                    <input type="number" id="edits" min="0" value="0">
+                    <p class="info-text">Додано в тг-канал, правки</p>
+                </div>
+            </div>
+
+            <!-- Call Count Section -->
+            <div class="section-title">📞 Дзвінки</div>
+            
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <label for="successful_calls">📞 Кількість дзвінків протягом робочого дня</label>
+                    <input type="number" id="successful_calls" min="0" value="0">
+                </div>
+
+                <div class="metric-card">
+                    <label for="calls_on_forward">📲 Кількість дзвінків на переадресації з 18:00 до 21:00</label>
+                    <input type="number" id="calls_on_forward" min="0" value="0">
+                </div>
+                
+                <div class="metric-card">
+                    <label for="calls_accepted_line">📊 % на лінії (0-100)</label>
+                    <input type="number" id="calls_accepted_line" min="0" max="100" value="0">
+                </div>
+
+                <div class="metric-card">
+                    <label for="calls_accepted_forward">📲 % переадресації (0-100)</label>
+                    <input type="number" id="calls_accepted_forward" min="0" max="100" value="0">
+                </div>
+            </div>
+        </form>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
