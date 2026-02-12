@@ -291,6 +291,28 @@ class SheetsRepository
     }
 
     /**
+     * Save raw row to RAW_EVENTS — dynamic columns, no model binding
+     */
+    public function saveRawRow(array $row): bool
+    {
+        $body = new ValueRange(['values' => [$row]]);
+        $params = ['valueInputOption' => 'RAW'];
+
+        try {
+            $this->sheetsService->spreadsheets_values->append(
+                $this->spreadsheetId,
+                'RAW_EVENTS!A:Z',
+                $body,
+                $params
+            );
+            return true;
+        } catch (\Exception $e) {
+            error_log("Failed to save raw row: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
      * Clear cache
      */
     public function clearCache(): void

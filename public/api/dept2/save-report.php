@@ -7,7 +7,6 @@ header('Access-Control-Allow-Headers: Content-Type');
 
 require_once __DIR__ . '/../../../vendor/autoload.php';
 
-use App\Services\ReportService;
 use App\Repositories\SheetsRepository;
 use App\Services\CalendarService;
 use Dotenv\Dotenv;
@@ -32,6 +31,7 @@ try {
 
     $logger->info('Mini App Dept2: Report submission received', $data);
 
+    // Validate base fields
     $required = ['telegram_id', 'manager', 'date', 'city'];
     foreach ($required as $field) {
         if (empty($data[$field])) {
@@ -47,9 +47,30 @@ try {
     );
 
     $calendarService = new CalendarService();
-    $reportService = new ReportService($sheetsRepo, $calendarService);
+    $dayType = $calendarService->getDayType(new \DateTime($data['date']));
 
-    $result = $reportService->createReport($data);
+    // Base columns (A-H): Timestamp, Date, DayType, Manager, TG_ID, City, Category, Project
+    $skipKeys = ['telegram_id', 'manager', 'date', 'city', 'category', 'project'];
+
+    $row = [
+        (new \DateTime())->format('Y-m-d H:i:s'),  // A: Timestamp
+        $data['date'],                               // B: Date
+        $dayType,                                    // C: DayType
+        $data['manager'],                            // D: Manager
+        $data['telegram_id'],                        // E: TG_ID
+        $data['city'],                               // F: City
+        $data['category'] ?? '',                     // G: Category
+        $data['project'] ?? '',                      // H: Project
+    ];
+
+    // Dynamic metric columns (I+) — all remaining fields from the form
+    foreach ($data as $key => $value) {
+        if (!in_array($key, $skipKeys)) {
+            $row[] = $value;
+        }
+    }
+
+    $result = $sheetsRepo->saveRawRow($row);
 
     if ($result) {
         $logger->info('Mini App Dept2: Report saved successfully', [

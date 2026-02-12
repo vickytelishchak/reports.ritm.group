@@ -45,7 +45,7 @@ label {
     color: #e74c3c;
 }
 
-select, input[type="date"], input[type="number"] {
+select, input[type="date"], input[type="number"], textarea {
     width: 100%;
     padding: 12px;
     border: 1px solid var(--tg-theme-hint-color, #ddd);
@@ -93,8 +93,13 @@ input[type="number"]::-webkit-outer-spin-button {
     margin-bottom: 6px;
 }
 
-.metric-card input {
+.metric-card input, .metric-card textarea {
     background: var(--tg-theme-bg-color, #fff);
+}
+
+textarea {
+    resize: vertical;
+    font-family: inherit;
 }
 
 .loading {

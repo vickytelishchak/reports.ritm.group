@@ -4,8 +4,8 @@ tg.expand();
 tg.MainButton.setText('Зберегти звіт');
 tg.MainButton.show();
 
-// API Base URL - замініть на ваш домен
-const API_BASE = window.location.origin + '/api';
+// Config must be loaded before this script via config.js
+const API_BASE = FORM_CONFIG.apiBase;
 
 // State
 let managers = [];
@@ -17,8 +17,9 @@ const form = document.getElementById('reportForm');
 const loading = document.getElementById('loading');
 const errorDiv = document.getElementById('error');
 const successDiv = document.getElementById('success');
+const metricsContainer = document.getElementById('metricsContainer');
 
-// Form fields
+// Base form elements
 const managerSelect = document.getElementById('manager');
 const dateInput = document.getElementById('date');
 const citySelect = document.getElementById('city');
@@ -27,31 +28,80 @@ const projectSelect = document.getElementById('project');
 const categoryGroup = document.getElementById('categoryGroup');
 const projectGroup = document.getElementById('projectGroup');
 
+// Build metric fields from config
+function buildMetricFields() {
+    // Set page title
+    document.getElementById('formTitle').textContent = FORM_CONFIG.title;
+    document.getElementById('formSubtitle').textContent = FORM_CONFIG.subtitle;
+
+    FORM_CONFIG.sections.forEach(section => {
+        const sectionTitle = document.createElement('div');
+        sectionTitle.className = 'section-title';
+        sectionTitle.textContent = section.title;
+        metricsContainer.appendChild(sectionTitle);
+
+        const grid = document.createElement('div');
+        grid.className = 'metrics-grid';
+
+        section.fields.forEach(field => {
+            const card = document.createElement('div');
+            card.className = 'metric-card';
+
+            const label = document.createElement('label');
+            label.setAttribute('for', field.id);
+            label.textContent = field.label;
+            card.appendChild(label);
+
+            if (field.type === 'text') {
+                const textarea = document.createElement('textarea');
+                textarea.id = field.id;
+                textarea.rows = 3;
+                textarea.placeholder = field.hint || '';
+                card.appendChild(textarea);
+            } else {
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.id = field.id;
+                input.min = '0';
+                input.value = field.default ?? 0;
+                if (field.type === 'percent') {
+                    input.max = '100';
+                }
+                card.appendChild(input);
+            }
+
+            if (field.hint && field.type !== 'text') {
+                const hint = document.createElement('p');
+                hint.className = 'info-text';
+                hint.textContent = field.hint;
+                card.appendChild(hint);
+            }
+
+            grid.appendChild(card);
+        });
+
+        metricsContainer.appendChild(grid);
+    });
+}
+
 // Initialize
 async function init() {
     try {
-        // Get user ID from Telegram
+        buildMetricFields();
+
         currentUserId = tg.initDataUnsafe?.user?.id;
         if (!currentUserId) {
             throw new Error('Не вдалося отримати ID користувача');
         }
 
-        // Set today's date
         dateInput.value = new Date().toISOString().split('T')[0];
 
-        // Load data
-        await Promise.all([
-            loadManagers(),
-            loadCities()
-        ]);
+        await Promise.all([loadManagers(), loadCities()]);
 
-        // Show form
         loading.classList.add('hidden');
         form.classList.remove('hidden');
 
-        // Setup event listeners
         setupEventListeners();
-
     } catch (error) {
         showError('Помилка ініціалізації: ' + error.message);
         loading.classList.add('hidden');
@@ -62,21 +112,16 @@ async function init() {
 async function loadManagers() {
     const response = await fetch(`${API_BASE}/get-managers.php`);
     const data = await response.json();
-    
     if (data.error) throw new Error(data.error);
-    
+
     managers = data;
-    
     managers.forEach(manager => {
         const option = document.createElement('option');
         option.value = manager.telegram_id;
         option.textContent = manager.name;
-        
-        // Pre-select current user if they are a manager
         if (manager.telegram_id == currentUserId) {
             option.selected = true;
         }
-        
         managerSelect.appendChild(option);
     });
 }
@@ -85,11 +130,9 @@ async function loadManagers() {
 async function loadCities() {
     const response = await fetch(`${API_BASE}/get-cities.php`);
     const data = await response.json();
-    
     if (data.error) throw new Error(data.error);
-    
+
     cities = data;
-    
     cities.forEach(city => {
         const option = document.createElement('option');
         option.value = city;
@@ -103,18 +146,17 @@ async function loadCategories(city) {
     try {
         categorySelect.innerHTML = '<option value="">Виберіть категорію</option>';
         projectSelect.innerHTML = '<option value="">Виберіть проєкт</option>';
-        
+
         const response = await fetch(`${API_BASE}/get-categories.php?city=${encodeURIComponent(city)}`);
         const categories = await response.json();
-        
         if (categories.error) throw new Error(categories.error);
-        
+
         if (categories.length > 0) {
             categoryGroup.classList.remove('hidden');
-            categories.forEach(category => {
+            categories.forEach(cat => {
                 const option = document.createElement('option');
-                option.value = category;
-                option.textContent = category;
+                option.value = cat;
+                option.textContent = cat;
                 categorySelect.appendChild(option);
             });
         } else {
@@ -130,20 +172,19 @@ async function loadCategories(city) {
 async function loadProjects(city, category) {
     try {
         projectSelect.innerHTML = '<option value="">Виберіть проєкт</option>';
-        
+
         const response = await fetch(
             `${API_BASE}/get-projects.php?city=${encodeURIComponent(city)}&category=${encodeURIComponent(category)}`
         );
         const projects = await response.json();
-        
         if (projects.error) throw new Error(projects.error);
-        
+
         if (projects.length > 0) {
             projectGroup.classList.remove('hidden');
-            projects.forEach(project => {
+            projects.forEach(proj => {
                 const option = document.createElement('option');
-                option.value = project.project;
-                option.textContent = project.project;
+                option.value = proj.project;
+                option.textContent = proj.project;
                 projectSelect.appendChild(option);
             });
         } else {
@@ -156,7 +197,6 @@ async function loadProjects(city, category) {
 
 // Setup event listeners
 function setupEventListeners() {
-    // City change
     citySelect.addEventListener('change', (e) => {
         const city = e.target.value;
         if (city) {
@@ -167,7 +207,6 @@ function setupEventListeners() {
         }
     });
 
-    // Category change
     categorySelect.addEventListener('change', (e) => {
         const category = e.target.value;
         const city = citySelect.value;
@@ -178,28 +217,41 @@ function setupEventListeners() {
         }
     });
 
-    // Main button click
     tg.MainButton.onClick(submitForm);
+}
+
+// Collect dynamic field values from config
+function collectFieldValues() {
+    const values = {};
+    FORM_CONFIG.sections.forEach(section => {
+        section.fields.forEach(field => {
+            const el = document.getElementById(field.id);
+            if (!el) return;
+
+            if (field.type === 'text') {
+                values[field.id] = el.value || '';
+            } else {
+                values[field.id] = parseInt(el.value) || 0;
+            }
+        });
+    });
+    return values;
 }
 
 // Submit form
 async function submitForm() {
     try {
-        // Hide previous messages
         errorDiv.classList.add('hidden');
         successDiv.classList.add('hidden');
 
-        // Validate form
         if (!form.checkValidity()) {
             form.reportValidity();
             return;
         }
 
-        // Disable button
         tg.MainButton.showProgress();
         tg.MainButton.disable();
 
-        // Collect data
         const formData = {
             telegram_id: currentUserId,
             manager: managers.find(m => m.telegram_id == managerSelect.value)?.name,
@@ -207,24 +259,12 @@ async function submitForm() {
             city: citySelect.value,
             category: categorySelect.value || null,
             project: projectSelect.value || null,
-            leads_transferred: parseInt(document.getElementById('leads_transferred').value) || 0,
-            shows_organized: parseInt(document.getElementById('shows_organized').value) || 0,
-            owner_meetings: parseInt(document.getElementById('owner_meetings').value) || 0,
-            crm_added: parseInt(document.getElementById('crm_added').value) || 0,
-            site_added: parseInt(document.getElementById('site_added').value) || 0,
-            edits: parseInt(document.getElementById('edits').value) || 0,
-            successful_calls: parseInt(document.getElementById('successful_calls').value) || 0,
-            calls_on_forward: parseInt(document.getElementById('calls_on_forward').value) || 0,
-            calls_accepted_line: parseInt(document.getElementById('calls_accepted_line').value) || 0,
-            calls_accepted_forward: parseInt(document.getElementById('calls_accepted_forward').value) || 0,
+            ...collectFieldValues()
         };
 
-        // Send to API
         const response = await fetch(`${API_BASE}/save-report.php`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(formData)
         });
 
@@ -232,15 +272,10 @@ async function submitForm() {
 
         if (result.success) {
             showSuccess(result.message || 'Звіт успішно збережено!');
-            
-            // Close app after 1.5 seconds
-            setTimeout(() => {
-                tg.close();
-            }, 1500);
+            setTimeout(() => tg.close(), 1500);
         } else {
             throw new Error(result.error || 'Невідома помилка');
         }
-
     } catch (error) {
         showError('Помилка збереження: ' + error.message);
         tg.MainButton.enable();
@@ -248,19 +283,16 @@ async function submitForm() {
     }
 }
 
-// Show error
 function showError(message) {
     errorDiv.textContent = message;
     errorDiv.classList.remove('hidden');
     window.scrollTo(0, 0);
 }
 
-// Show success
 function showSuccess(message) {
     successDiv.textContent = message;
     successDiv.classList.remove('hidden');
     window.scrollTo(0, 0);
 }
 
-// Start initialization
 init();
