@@ -33,6 +33,15 @@ class SimpleBot
         $this->logger->pushHandler(
             new StreamHandler(__DIR__ . "/../storage/logs/{$logFile}", Logger::DEBUG)
         );
+
+        // Діагностика: логуємо частину токена для перевірки
+        $tokenPreview = substr($this->token, 0, 8) . '...' . substr($this->token, -4);
+        $this->logger->info("Bot initialized", [
+            'department' => $deptKey,
+            'token_preview' => $tokenPreview,
+            'token_length' => strlen($this->token),
+            'mini_app_url' => $this->miniAppUrl,
+        ]);
     }
 
     public function processUpdate(array $update): void
@@ -58,6 +67,8 @@ class SimpleBot
     {
         $chatId = $message['chat']['id'];
         $text = $message['text'] ?? '';
+        $chatType = $message['chat']['type'] ?? 'private';
+        $isGroup = in_array($chatType, ['group', 'supergroup']);
 
         // Нормалізуємо команду — прибираємо @bot_username
         $command = strtolower(explode('@', $text)[0]);
@@ -66,13 +77,15 @@ class SimpleBot
             return;
         }
 
-        $this->openMiniApp($chatId);
+        $this->openMiniApp($chatId, $isGroup);
     }
 
     /**
      * Відкриваємо Mini App для свого відділу
+     * В групах — url кнопка (web_app заборонений Telegram API)
+     * В приватних чатах — web_app кнопка
      */
-    private function openMiniApp(int $chatId): void
+    private function openMiniApp(int $chatId, bool $isGroup = false): void
     {
         if (empty($this->miniAppUrl)) {
             $this->logger->error("Mini App URL not configured", [
@@ -85,20 +98,39 @@ class SimpleBot
             return;
         }
 
-        $keyboard = [
-            'inline_keyboard' => [
-                [[
-                    'text' => '📱 Подати звіт',
-                    'web_app' => ['url' => $this->miniAppUrl]
-                ]]
-            ]
-        ];
+        if ($isGroup) {
+            // В групах web_app кнопка заборонена — використовуємо url
+            $keyboard = [
+                'inline_keyboard' => [
+                    [[
+                        'text' => '📱 Подати звіт',
+                        'url' => $this->miniAppUrl
+                    ]]
+                ]
+            ];
 
-        $this->sendMessage(
-            $chatId,
-            "👋 Вітаю!\n\n📱 Натисніть кнопку нижче щоб подати звіт:",
-            $keyboard
-        );
+            $this->sendMessage(
+                $chatId,
+                "📊 Натисніть кнопку щоб відкрити форму звіту:",
+                $keyboard
+            );
+        } else {
+            // В приватному чаті — web_app кнопка
+            $keyboard = [
+                'inline_keyboard' => [
+                    [[
+                        'text' => '📱 Подати звіт',
+                        'web_app' => ['url' => $this->miniAppUrl]
+                    ]]
+                ]
+            ];
+
+            $this->sendMessage(
+                $chatId,
+                "👋 Вітаю!\n\n📱 Натисніть кнопку нижче щоб подати звіт:",
+                $keyboard
+            );
+        }
     }
 
     public function sendMessage(int $chatId, string $text, $keyboard = null, string $parseMode = null): array

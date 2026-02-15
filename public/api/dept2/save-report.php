@@ -32,7 +32,7 @@ try {
     $logger->info('Mini App Dept2: Report submission received', $data);
 
     // Validate base fields
-    $required = ['telegram_id', 'manager', 'date', 'city'];
+    $required = ['telegram_id', 'manager', 'date', 'city', 'team', 'category'];
     foreach ($required as $field) {
         if (empty($data[$field])) {
             http_response_code(400);
@@ -49,8 +49,8 @@ try {
     $calendarService = new CalendarService();
     $dayType = $calendarService->getDayType(new \DateTime($data['date']));
 
-    // Base columns (A-H): Timestamp, Date, DayType, Manager, TG_ID, City, Category, Project
-    $skipKeys = ['telegram_id', 'manager', 'date', 'city', 'category', 'project'];
+    // Base columns (A-H): Timestamp, Date, DayType, Manager, TG_ID, City, Team, Category
+    $skipKeys = ['telegram_id', 'manager', 'date', 'city', 'team', 'category'];
 
     $row = [
         (new \DateTime())->format('Y-m-d H:i:s'),  // A: Timestamp
@@ -59,8 +59,8 @@ try {
         $data['manager'],                            // D: Manager
         $data['telegram_id'],                        // E: TG_ID
         $data['city'],                               // F: City
-        $data['category'] ?? '',                     // G: Category
-        $data['project'] ?? '',                      // H: Project
+        $data['team'],                               // G: Team
+        $data['category'],                           // H: Category
     ];
 
     // Dynamic metric columns (I+) — all remaining fields from the form

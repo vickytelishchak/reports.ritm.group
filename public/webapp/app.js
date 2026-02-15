@@ -63,7 +63,7 @@ function buildMetricFields() {
                 input.type = 'number';
                 input.id = field.id;
                 input.min = '0';
-                input.value = field.default ?? 0;
+                input.placeholder = '0';
                 if (field.type === 'percent') {
                     input.max = '100';
                 }

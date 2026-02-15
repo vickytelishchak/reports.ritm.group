@@ -317,6 +317,90 @@ class SheetsRepository
     }
 
     /**
+     * Get manager info by Telegram ID (dept2)
+     * MANAGERS sheet: A=telegram_id, B=name, C=active, D=team
+     * PROJECTS sheet: A=team, B=city, C=category, D=active
+     *
+     * Returns: name, team, city (from PROJECTS), categories (from PROJECTS)
+     */
+    public function getManagerByTelegramId(string $telegramId): ?array
+    {
+        try {
+            // 1. Find manager in MANAGERS sheet
+            $managersResponse = $this->sheetsService->spreadsheets_values->get(
+                $this->spreadsheetId,
+                'MANAGERS!A2:D'
+            );
+
+            $managersValues = $managersResponse->getValues();
+            if (empty($managersValues)) {
+                error_log("getManagerByTelegramId: MANAGERS sheet is empty");
+                return null;
+            }
+
+            $managerName = null;
+            $managerTeam = null;
+
+            foreach ($managersValues as $row) {
+                $tgId = trim($row[0] ?? '');
+                $active = strtolower(trim($row[2] ?? ''));
+
+                if ($tgId === $telegramId && $active === 'true') {
+                    $managerName = trim($row[1] ?? '');
+                    $managerTeam = trim($row[3] ?? '');
+                    break;
+                }
+            }
+
+            if ($managerName === null) {
+                error_log("getManagerByTelegramId: manager not found for tg_id=$telegramId");
+                return null;
+            }
+
+            // 2. Get categories and city from PROJECTS sheet by team
+            $projectsResponse = $this->sheetsService->spreadsheets_values->get(
+                $this->spreadsheetId,
+                'PROJECTS!A2:D'
+            );
+
+            $projectsValues = $projectsResponse->getValues();
+            $categories = [];
+            $city = '';
+
+            if (!empty($projectsValues)) {
+                foreach ($projectsValues as $row) {
+                    $rowTeam = trim($row[0] ?? '');
+                    $rowCity = trim($row[1] ?? '');
+                    $rowCategory = trim($row[2] ?? '');
+                    $rowActive = strtolower(trim($row[3] ?? ''));
+
+                    if ($rowTeam === $managerTeam && $rowActive === 'true') {
+                        if (!empty($rowCategory) && !in_array($rowCategory, $categories)) {
+                            $categories[] = $rowCategory;
+                        }
+                        if (!empty($rowCity) && empty($city)) {
+                            $city = $rowCity;
+                        }
+                    }
+                }
+            }
+
+            error_log("getManagerByTelegramId: found manager=$managerName, team=$managerTeam, city=$city, categories=" . implode(',', $categories));
+
+            return [
+                'telegram_id' => $telegramId,
+                'name' => $managerName,
+                'team' => $managerTeam,
+                'city' => $city,
+                'categories' => array_values($categories),
+            ];
+        } catch (\Exception $e) {
+            error_log("getManagerByTelegramId FAILED: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Clear cache
      */
     public function clearCache(): void
